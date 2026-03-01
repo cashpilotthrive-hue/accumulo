@@ -209,7 +209,7 @@ public class Tablet extends TabletBase {
 
   private final int logId;
 
-  private volatile long lastAccessTime = System.nanoTime();
+  private volatile Timer lastAccessTimer = Timer.startNew();
 
   public int getLogId() {
     return logId;
@@ -1790,11 +1790,11 @@ public class Tablet extends TabletBase {
   }
 
   public long getLastAccessTime() {
-    return lastAccessTime;
+    return lastAccessTimer.elapsed(TimeUnit.NANOSECONDS);
   }
 
   public void setLastAccessTime() {
-    this.lastAccessTime = System.nanoTime();
+    this.lastAccessTimer.restart();
   }
 
   public synchronized boolean isInUse() {

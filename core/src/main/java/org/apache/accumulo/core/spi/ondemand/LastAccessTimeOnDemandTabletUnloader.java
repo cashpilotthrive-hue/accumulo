@@ -42,24 +42,17 @@ public class LastAccessTimeOnDemandTabletUnloader implements OnDemandTabletUnloa
     if (inactivitySeconds == null) {
       inactivitySeconds = TEN_MINUTES;
     }
-    // access times are stored in nanos
+    // access times are stored as elapsed nanos since last access
     final long threshold = SECONDS.toNanos(Long.parseLong(inactivitySeconds));
-    final long currentTime = getCurrentTime();
     if (LOG.isTraceEnabled()) {
-      LOG.trace("Current time: {}", currentTime);
       LOG.trace("Inactivity Threshold: {}", threshold);
       params.getLastAccessTimes().forEach((k, v) -> {
-        LOG.trace("Tablet: {}, LastAccessTime: {}, should unload: {}", k, v,
-            (currentTime - v) > threshold);
+        LOG.trace("Tablet: {}, LastAccessTime: {}, should unload: {}", k, v, v > threshold);
       });
     }
     params.setOnDemandTabletsToUnload(params.getLastAccessTimes().entrySet().stream()
-        .filter(e -> (currentTime - e.getValue()) > threshold)
+        .filter(e -> e.getValue() > threshold)
         .collect(Collectors.toMap(e -> e.getKey(), e -> e.getValue())).keySet());
-  }
-
-  protected long getCurrentTime() {
-    return System.nanoTime();
   }
 
 }

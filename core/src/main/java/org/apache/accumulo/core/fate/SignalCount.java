@@ -22,6 +22,8 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
 import java.util.function.LongPredicate;
 
+import org.apache.accumulo.core.util.Timer;
+
 import com.google.common.base.Preconditions;
 
 class SignalCount {
@@ -43,10 +45,10 @@ class SignalCount {
       return predicate.test(count);
     }
 
-    long start = System.nanoTime();
+    var timer = Timer.startNew();
 
     while (!predicate.test(count) && keepWaiting.getAsBoolean()
-        && TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start) < maxWait) {
+        && timer.elapsed(TimeUnit.MILLISECONDS) < maxWait) {
       try {
         wait(100);
       } catch (InterruptedException e) {
