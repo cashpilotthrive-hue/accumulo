@@ -58,6 +58,7 @@ import org.apache.accumulo.core.fate.ReadOnlyFateStore.TStatus;
 import org.apache.accumulo.core.logging.FateLogger;
 import org.apache.accumulo.core.manager.thrift.TFateOperation;
 import org.apache.accumulo.core.util.UtilWaitThread;
+import org.apache.accumulo.core.util.Timer;
 import org.apache.accumulo.core.util.threads.ThreadPools;
 import org.apache.thrift.TApplicationException;
 import org.slf4j.Logger;
@@ -532,16 +533,16 @@ public class Fate<T> {
     }
 
     if (timeout > 0) {
-      long start = System.nanoTime();
+      var timer = Timer.startNew();
       try {
-        waitForAllFateExecShutdown(start, timeout, timeUnit);
-        waitForDeadResCleanerShutdown(start, timeout, timeUnit);
+        waitForAllFateExecShutdown(timer, timeout, timeUnit);
+        waitForDeadResCleanerShutdown(timer, timeout, timeUnit);
 
         if (anyFateExecutorIsAlive() || deadResCleanerIsAlive()) {
           log.warn(
               "Waited for {}ms for all fate {} background threads to stop, but some are still running. "
                   + "fate executor threads:{} dead reservation cleaner thread:{} ",
-              TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start), store.type(),
+              timer.elapsed(TimeUnit.MILLISECONDS), store.type(),
               anyFateExecutorIsAlive(), deadResCleanerIsAlive());
         }
       } catch (InterruptedException e) {
@@ -582,18 +583,18 @@ public class Fate<T> {
     return deadResCleanerExecutor != null && !deadResCleanerExecutor.isTerminated();
   }
 
-  private void waitForAllFateExecShutdown(long start, long timeout, TimeUnit timeUnit)
+  private void waitForAllFateExecShutdown(Timer timer, long timeout, TimeUnit timeUnit)
       throws InterruptedException {
     synchronized (fateExecutors) {
       for (var fateExecutor : fateExecutors) {
-        fateExecutor.waitForShutdown(start, timeout, timeUnit);
+        fateExecutor.waitForShutdown(timer, timeout, timeUnit);
       }
     }
   }
 
-  private void waitForDeadResCleanerShutdown(long start, long timeout, TimeUnit timeUnit)
+  private void waitForDeadResCleanerShutdown(Timer timer, long timeout, TimeUnit timeUnit)
       throws InterruptedException {
-    while (((System.nanoTime() - start) < timeUnit.toNanos(timeout)) && deadResCleanerIsAlive()) {
+    while (!timer.hasElapsed(timeout, timeUnit) && deadResCleanerIsAlive()) {
       if (deadResCleanerExecutor != null && !deadResCleanerExecutor.awaitTermination(1, SECONDS)) {
         log.debug("Fate {} is waiting for dead reservation cleaner thread to terminate",
             store.type());

@@ -19,11 +19,12 @@
 package org.apache.accumulo.server.compaction;
 
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.atomic.AtomicReference;
 
 import org.apache.accumulo.core.spi.compaction.CompactionPlan;
 import org.apache.accumulo.core.spi.compaction.CompactionPlanner;
 import org.apache.accumulo.core.spi.compaction.CompactionServiceId;
+import org.apache.accumulo.core.util.Timer;
 import org.slf4j.LoggerFactory;
 
 /**
@@ -33,7 +34,7 @@ import org.slf4j.LoggerFactory;
 public class ProvisionalCompactionPlanner implements CompactionPlanner {
 
   private final CompactionServiceId serviceId;
-  private final AtomicLong lastWarnNanoTime = new AtomicLong(System.nanoTime());
+  private final AtomicReference<Timer> lastWarnTimer = new AtomicReference<>(Timer.startNew());
 
   public ProvisionalCompactionPlanner(CompactionServiceId serviceId) {
     this.serviceId = serviceId;
@@ -46,20 +47,15 @@ public class ProvisionalCompactionPlanner implements CompactionPlanner {
 
   @Override
   public CompactionPlan makePlan(PlanningParameters params) {
-    var nanoTime = System.nanoTime();
-    var updatedTime = lastWarnNanoTime.updateAndGet(last -> {
-      if (nanoTime - last > TimeUnit.MINUTES.toNanos(5)) {
-        return nanoTime;
+    var prevTimer = lastWarnTimer.get();
+    if (prevTimer.hasElapsed(5, TimeUnit.MINUTES)) {
+      var newTimer = Timer.startNew();
+      if (lastWarnTimer.compareAndSet(prevTimer, newTimer)) {
+        LoggerFactory.getLogger(ProvisionalCompactionPlanner.class)
+            .error("The compaction service "
+                + "'{}' is currently disabled, likely because it has bad configuration. No "
+                + "compactions will occur on this service until it is fixed.", serviceId);
       }
-
-      return last;
-    });
-
-    if (updatedTime == nanoTime) {
-      LoggerFactory.getLogger(ProvisionalCompactionPlanner.class)
-          .error("The compaction service "
-              + "'{}' is currently disabled, likely because it has bad configuration. No "
-              + "compactions will occur on this service until it is fixed.", serviceId);
     }
 
     return params.createPlanBuilder().build();

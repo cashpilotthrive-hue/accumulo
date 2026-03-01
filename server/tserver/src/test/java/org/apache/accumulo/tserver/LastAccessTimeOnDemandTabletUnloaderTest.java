@@ -49,7 +49,6 @@ public class LastAccessTimeOnDemandTabletUnloaderTest {
   @Test
   public void evaluationTest() {
 
-    long currentTime = System.nanoTime();
     String inactivityTimeSeconds = "60";
     long inactivityTime = MINUTES.toNanos(1);
 
@@ -63,24 +62,19 @@ public class LastAccessTimeOnDemandTabletUnloaderTest {
         .andReturn(inactivityTimeSeconds);
     expect(tconf.newDeriver(anyObject())).andReturn(Map::of).anyTimes();
     Map<KeyExtent,Long> online = new HashMap<>();
-    // add an extent whose last access time is less than the currentTime - inactivityTime
+    // add an extent whose elapsed time since last access exceeds the inactivity threshold
     final KeyExtent activeExtent = new KeyExtent(tid, new Text("m"), new Text("a"));
-    online.put(activeExtent, currentTime - inactivityTime - 10);
-    // add an extent whose last access time is greater than the currentTime - inactivityTime
+    online.put(activeExtent, inactivityTime + 10);
+    // add an extent whose elapsed time since last access is less than the inactivity threshold
     final KeyExtent inactiveExtent = new KeyExtent(tid, new Text("z"), new Text("m"));
-    online.put(inactiveExtent, currentTime - inactivityTime + 10);
+    online.put(inactiveExtent, inactivityTime - 10);
     Set<KeyExtent> onDemandTabletsToUnload = new HashSet<>();
 
     replay(context, tconf);
     ServiceEnvironmentImpl env = new ServiceEnvironmentImpl(context);
     UnloaderParams params = new UnloaderParamsImpl(tid, env, online, onDemandTabletsToUnload);
 
-    LastAccessTimeOnDemandTabletUnloader unloader = new LastAccessTimeOnDemandTabletUnloader() {
-      @Override
-      protected long getCurrentTime() {
-        return currentTime;
-      }
-    };
+    LastAccessTimeOnDemandTabletUnloader unloader = new LastAccessTimeOnDemandTabletUnloader();
     unloader.evaluate(params);
 
     verify(context, tconf);

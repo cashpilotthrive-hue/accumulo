@@ -311,7 +311,7 @@ public final class ThriftScanner {
       this.tabletsScanned = 0;
     }
 
-    long startTimeNanos = 0;
+    Timer startTimer = null;
     long getNextScanAddressTimeNanos = 0;
 
     public void incrementTabletsScanned(KeyExtent extent) {
@@ -479,15 +479,15 @@ public final class ThriftScanner {
     int minimumHostAhead = 0;
 
     if (hostingNeed == ClientTabletCache.LocationNeed.REQUIRED) {
-      long currTime = System.nanoTime();
-
       double timeRatio = 0;
 
-      long totalTime = currTime - scanState.startTimeNanos;
-      if (totalTime > 0) {
-        // The following computes (total time spent in this method)/(total time scanning and time
-        // spent in this method)
-        timeRatio = (double) scanState.getNextScanAddressTimeNanos / (double) (totalTime);
+      if (scanState.startTimer != null) {
+        long totalTime = scanState.startTimer.elapsed(TimeUnit.NANOSECONDS);
+        if (totalTime > 0) {
+          // The following computes (total time spent in this method)/(total time scanning and time
+          // spent in this method)
+          timeRatio = (double) scanState.getNextScanAddressTimeNanos / (double) (totalTime);
+        }
       }
 
       if (timeRatio < 0 || timeRatio > 1) {
@@ -654,18 +654,18 @@ public final class ThriftScanner {
         }
 
         ScanAddress addr;
-        long beginTime = System.nanoTime();
+        var beginTimer = Timer.startNew();
         try {
           addr = getNextScanAddress(context, scanState, timeOut, scanTimer, maxSleepTime);
         } finally {
           // track the initial time that we started tracking the time for getting the next scan
           // address
-          if (scanState.startTimeNanos == 0) {
-            scanState.startTimeNanos = beginTime;
+          if (scanState.startTimer == null) {
+            scanState.startTimer = beginTimer;
           }
 
           // track the total amount of time spent getting the next scan address
-          scanState.getNextScanAddressTimeNanos += System.nanoTime() - beginTime;
+          scanState.getNextScanAddressTimeNanos += beginTimer.elapsed(TimeUnit.NANOSECONDS);
         }
 
         Span child2 = TraceUtil.startSpan(ThriftScanner.class, "scan::location",

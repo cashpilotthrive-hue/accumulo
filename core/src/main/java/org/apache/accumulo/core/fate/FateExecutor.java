@@ -258,10 +258,10 @@ public class FateExecutor<T> {
     transactionExecutor.shutdownNow();
   }
 
-  protected void waitForShutdown(long start, long timeout, TimeUnit timeUnit)
+  protected void waitForShutdown(Timer timer, long timeout, TimeUnit timeUnit)
       throws InterruptedException {
     if (timeout > 0) {
-      while (((System.nanoTime() - start) < timeUnit.toNanos(timeout)) && isAlive()) {
+      while (!timer.hasElapsed(timeout, timeUnit) && isAlive()) {
         if (!transactionExecutor.awaitTermination(1, SECONDS)) {
           log.debug("Fate {} is waiting for {} worker threads for fate ops {} to terminate",
               fate.getStore().type(), runningTxRunners.size(), fateOps);
@@ -281,7 +281,7 @@ public class FateExecutor<T> {
             "Waited for {}ms for the {} fate executor operating on fate ops {} to stop, but it"
                 + " is still running. Summary of run state of its threads: work finder:{}"
                 + " transaction executor:{}",
-            TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start), fate.getStore().type(),
+            timer.elapsed(TimeUnit.MILLISECONDS), fate.getStore().type(),
             fateOps, workFinder.isAlive(), !transactionExecutor.isTerminated());
       }
     }

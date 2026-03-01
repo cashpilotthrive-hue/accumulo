@@ -54,6 +54,7 @@ import org.apache.accumulo.core.fate.user.UserFateStore;
 import org.apache.accumulo.core.fate.zookeeper.MetaFateStore;
 import org.apache.accumulo.core.manager.state.tables.TableState;
 import org.apache.accumulo.core.metadata.SystemTables;
+import org.apache.accumulo.core.util.Timer;
 import org.apache.accumulo.core.util.compaction.ExternalCompactionUtil;
 import org.apache.accumulo.harness.AccumuloClusterHarness;
 import org.apache.accumulo.miniclusterImpl.MiniAccumuloClusterImpl;
@@ -444,25 +445,25 @@ public class FateConcurrencyIT extends AccumuloClusterHarness {
    */
   private static class OnlineOpTiming {
 
-    private final long started;
-    private long completed = 0L;
+    private final Timer timer;
+    private long runningTimeNanos = 0L;
 
     OnlineOpTiming() {
-      started = System.nanoTime();
+      timer = Timer.startNew();
     }
 
     /**
      * stop timing and set completion flag.
      */
     void setComplete() {
-      completed = System.nanoTime();
+      runningTimeNanos = timer.elapsed(NANOSECONDS);
     }
 
     /**
      * @return running time in nanoseconds.
      */
     long runningTime() {
-      return completed - started;
+      return runningTimeNanos;
     }
   }
 

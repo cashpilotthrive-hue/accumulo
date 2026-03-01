@@ -40,6 +40,7 @@ import org.apache.accumulo.core.data.Value;
 import org.apache.accumulo.core.iterators.IteratorUtil.IteratorScope;
 import org.apache.accumulo.core.metadata.schema.TabletMetadata.ColumnType;
 import org.apache.accumulo.core.metadata.schema.TabletsMetadata;
+import org.apache.accumulo.core.util.Timer;
 import org.apache.accumulo.harness.MiniClusterConfigurationCallback;
 import org.apache.accumulo.harness.SharedMiniClusterBase;
 import org.apache.accumulo.miniclusterImpl.MiniAccumuloConfigImpl;
@@ -127,17 +128,16 @@ public class HalfClosedTabletIT extends SharedMiniClusterBase {
         removeInvalidClassLoaderContextProperty(client, tableName);
       });
 
-      long t1 = System.nanoTime();
+      var splitTimer = Timer.startNew();
       configFixer.start();
 
       // The split will probably start running w/ bad config that will cause it to get stuck.
       // However once the config is fixed by the background thread it should continue.
       tops.addSplits(tableName, Sets.newTreeSet(List.of(new Text("b"))));
 
-      long t2 = System.nanoTime();
       // expect that split took at least 3 seconds because that is the time it takes to fix the
       // config
-      assertTrue(TimeUnit.NANOSECONDS.toMillis(t2 - t1) >= 3000);
+      assertTrue(splitTimer.elapsed(TimeUnit.MILLISECONDS) >= 3000);
 
       // offline the table which will unload the tablets. If the context property is not
       // removed above, then this test will fail because the tablets will not be able to be

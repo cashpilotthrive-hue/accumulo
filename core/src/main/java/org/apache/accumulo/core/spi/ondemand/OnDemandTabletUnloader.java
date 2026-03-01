@@ -46,9 +46,8 @@ public interface OnDemandTabletUnloader {
     ServiceEnvironment getServiceEnvironment();
 
     /**
-     * Returns the onDemand tablets that are currently online and the time that they were last
-     * accessed. Access times are in nanoseconds, from {@link System#nanoTime()}, and should be
-     * handled accordingly.
+     * Returns the onDemand tablets that are currently online and the elapsed time in nanoseconds
+     * since they were last accessed.
      *
      * @since 4.0.0
      */
